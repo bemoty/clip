@@ -4,6 +4,7 @@ go 1.26.4
 
 require (
 	github.com/alecthomas/chroma/v2 v2.27.0
+	github.com/ebitengine/purego v0.11.3
 	github.com/gen2brain/beeep v0.11.2
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.21.0
