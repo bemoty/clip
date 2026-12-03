@@ -1,6 +1,6 @@
 //go:build darwin
 
-package cmd
+package clipboard
 
 import (
 	"bytes"
@@ -63,29 +63,29 @@ func encodePNG(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-func mustReadClipboard(t *testing.T) ([]byte, string) {
+func mustRead(t *testing.T) Content {
 	t.Helper()
-	data, mimeType, err := readClipboard()
+	content, err := Read()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return data, mimeType
+	return content
 }
 
 func TestReadClipboardText(t *testing.T) {
-	if err := writeClipboard("hello clip"); err != nil {
+	if err := Write("hello clip"); err != nil {
 		t.Fatal(err)
 	}
 
-	data, mimeType := mustReadClipboard(t)
-	if string(data) != "hello clip" || mimeType != "text/plain; charset=utf-8" {
-		t.Fatalf("got %q, %q", data, mimeType)
+	got := mustRead(t)
+	if string(got.Data) != "hello clip" || got.MIMEType != "text/plain; charset=utf-8" {
+		t.Fatalf("got %q, %q", got.Data, got.MIMEType)
 	}
 }
 
 func TestWriteClipboardIsReadableByPbpaste(t *testing.T) {
 	const want = "héllo wörld 日本"
-	if err := writeClipboard(want); err != nil {
+	if err := Write(want); err != nil {
 		t.Fatal(err)
 	}
 
@@ -103,9 +103,9 @@ func TestReadClipboardPNG(t *testing.T) {
 	path := writeTempFile(t, "in.png", want)
 	setClipboard(t, `set the clipboard to (read (POSIX file "`+path+`") as «class PNGf»)`)
 
-	data, mimeType := mustReadClipboard(t)
-	if mimeType != "image/png" || !bytes.Equal(data, want) {
-		t.Fatalf("mime %q, got %d bytes, want %d identical bytes", mimeType, len(data), len(want))
+	got := mustRead(t)
+	if got.MIMEType != "image/png" || !bytes.Equal(got.Data, want) {
+		t.Fatalf("mime %q, got %d bytes, want %d identical bytes", got.MIMEType, len(got.Data), len(want))
 	}
 }
 
@@ -117,9 +117,9 @@ func TestReadClipboardTIFFIsConvertedToPNG(t *testing.T) {
 	}
 	setClipboard(t, `set the clipboard to (read (POSIX file "`+tiffPath+`") as «class TIFF»)`)
 
-	data, mimeType := mustReadClipboard(t)
-	if mimeType != "image/png" || !bytes.HasPrefix(data, pngMagic) {
-		t.Fatalf("mime %q, prefix % x", mimeType, data[:min(len(pngMagic), len(data))])
+	got := mustRead(t)
+	if got.MIMEType != "image/png" || !bytes.HasPrefix(got.Data, pngMagic) {
+		t.Fatalf("mime %q, prefix % x", got.MIMEType, got.Data[:min(len(pngMagic), len(got.Data))])
 	}
 }
 
@@ -127,9 +127,9 @@ func TestReadClipboardFileUploadsContents(t *testing.T) {
 	path := writeTempFile(t, "my file.txt", []byte("file body"))
 	setClipboardFiles(t, path)
 
-	data, mimeType := mustReadClipboard(t)
-	if string(data) != "file body" || mimeType != "" {
-		t.Fatalf("got %q, %q", data, mimeType)
+	got := mustRead(t)
+	if string(got.Data) != "file body" || got.MIMEType != "" {
+		t.Fatalf("got %q, %q", got.Data, got.MIMEType)
 	}
 }
 
@@ -138,7 +138,17 @@ func TestReadClipboardMultipleFilesIsAnError(t *testing.T) {
 	second := writeTempFile(t, "b.txt", []byte("b"))
 	setClipboardFiles(t, first, second)
 
-	if _, _, err := readClipboard(); !errors.Is(err, errMultipleFiles) {
-		t.Fatalf("got error %v, want errMultipleFiles", err)
+	if _, err := Read(); !errors.Is(err, ErrMultipleFiles) {
+		t.Fatalf("got error %v, want ErrMultipleFiles", err)
+	}
+}
+
+func TestReadEmptyClipboardIsErrEmpty(t *testing.T) {
+	if err := exec.Command("pbcopy").Run(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Read(); !errors.Is(err, ErrEmpty) {
+		t.Fatalf("got error %v, want ErrEmpty", err)
 	}
 }

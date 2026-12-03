@@ -1,6 +1,6 @@
 //go:build linux
 
-package cmd
+package clipboard
 
 import (
 	"errors"
@@ -26,7 +26,7 @@ func listMIMETypes() ([]string, error) {
 				return nil, fmt.Errorf("wl-paste not found; install wl-clipboard")
 			}
 			// wl-paste exits non-zero when the clipboard is empty
-			return nil, fmt.Errorf("clipboard is empty, nothing to upload")
+			return nil, ErrEmpty
 		}
 	} else {
 		out, err = exec.Command("xclip", "-selection", "clipboard", "-t", "TARGETS", "-o").Output()
@@ -34,7 +34,7 @@ func listMIMETypes() ([]string, error) {
 			if errors.Is(err, exec.ErrNotFound) {
 				return nil, fmt.Errorf("xclip not found; install xclip")
 			}
-			return nil, fmt.Errorf("clipboard is empty, nothing to upload")
+			return nil, ErrEmpty
 		}
 	}
 
@@ -98,13 +98,13 @@ func pickMIMEType(types []string) string {
 	return ""
 }
 
-func readClipboard() ([]byte, string, error) {
+func read() ([]byte, string, error) {
 	types, err := listMIMETypes()
 	if err != nil {
 		return nil, "", err
 	}
 	if len(types) == 0 {
-		return nil, "", fmt.Errorf("clipboard is empty, nothing to upload")
+		return nil, "", ErrEmpty
 	}
 
 	mimeType := pickMIMEType(types)
@@ -113,7 +113,7 @@ func readClipboard() ([]byte, string, error) {
 		return nil, "", fmt.Errorf("clipboard read: %w", err)
 	}
 	if len(data) == 0 {
-		return nil, "", fmt.Errorf("clipboard is empty, nothing to upload")
+		return nil, "", ErrEmpty
 	}
 	if mimeType == "text/uri-list" {
 		var uris []string
@@ -132,7 +132,7 @@ func readClipboard() ([]byte, string, error) {
 	return data, mimeType, nil
 }
 
-func writeClipboard(s string) error {
+func write(s string) error {
 	var cmd *exec.Cmd
 	var pkg string
 	if isWayland() {

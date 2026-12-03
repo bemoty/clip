@@ -1,6 +1,6 @@
 //go:build darwin
 
-package cmd
+package clipboard
 
 import (
 	"fmt"
@@ -172,7 +172,7 @@ func (pb pasteboard) read() ([]byte, string, error) {
 		return []byte(text), mimeText, nil
 	}
 
-	return nil, "", fmt.Errorf("clipboard is empty, nothing to upload")
+	return nil, "", ErrEmpty
 }
 
 func (pb pasteboard) write(s string) error {
@@ -183,7 +183,7 @@ func (pb pasteboard) write(s string) error {
 	return nil
 }
 
-func readClipboard() ([]byte, string, error) {
+func read() ([]byte, string, error) {
 	pb, release, err := openPasteboard()
 	if err != nil {
 		return nil, "", err
@@ -193,7 +193,7 @@ func readClipboard() ([]byte, string, error) {
 	return pb.read()
 }
 
-func writeClipboard(s string) error {
+func write(s string) error {
 	pb, release, err := openPasteboard()
 	if err != nil {
 		return err

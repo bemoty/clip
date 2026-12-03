@@ -1,6 +1,6 @@
 //go:build windows
 
-package cmd
+package clipboard
 
 import (
 	"encoding/binary"
@@ -172,7 +172,7 @@ func parseCFHDrop(p uintptr) []string {
 	return paths
 }
 
-func readClipboard() ([]byte, string, error) {
+func read() ([]byte, string, error) {
 	// OpenClipboard and CloseClipboard must run on the same OS thread.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -184,12 +184,12 @@ func readClipboard() ([]byte, string, error) {
 
 	format := pickFormat(listFormats())
 	if format == 0 {
-		return nil, "", fmt.Errorf("clipboard is empty, nothing to upload")
+		return nil, "", ErrEmpty
 	}
 
 	h, _, _ := procGetClipboardData.Call(uintptr(format))
 	if h == 0 {
-		return nil, "", fmt.Errorf("clipboard is empty, nothing to upload")
+		return nil, "", ErrEmpty
 	}
 
 	switch format {
@@ -237,10 +237,10 @@ func readClipboard() ([]byte, string, error) {
 		return []byte(text), "text/plain; charset=utf-8", nil
 	}
 
-	return nil, "", fmt.Errorf("clipboard is empty, nothing to upload")
+	return nil, "", ErrEmpty
 }
 
-func writeClipboard(s string) error {
+func write(s string) error {
 	// OpenClipboard and CloseClipboard must run on the same OS thread.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()

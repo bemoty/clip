@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/bemoty/clip/cmd/client/history"
+	"github.com/bemoty/clip/internal/clipboard"
 	"github.com/bemoty/clip/internal/mimetype"
 	"github.com/gen2brain/beeep"
 	"github.com/spf13/cobra"
@@ -74,14 +75,14 @@ cat main.go | clip -l go`,
 				r = os.Stdin
 				opts.source = "stdin"
 			} else {
-				data, mimeType, err := readClipboard()
+				content, err := clipboard.Read()
 				if err != nil {
 					return err
 				}
-				size = int64(len(data))
-				r = bytes.NewReader(data)
+				size = int64(len(content.Data))
+				r = bytes.NewReader(content.Data)
 				opts.source = "clipboard"
-				opts.mimeType = mimeType
+				opts.mimeType = content.MIMEType
 			}
 		}
 
@@ -162,7 +163,7 @@ func upload(r io.Reader, filename string, size int64, opts uploadOpts) error {
 	}
 
 	if opts.copy {
-		if err := writeClipboard(uploadedURL); err != nil {
+		if err := clipboard.Write(uploadedURL); err != nil {
 			return err
 		}
 		if err := beeep.Notify(binaryName, "Link copied to clipboard", ""); err != nil {
